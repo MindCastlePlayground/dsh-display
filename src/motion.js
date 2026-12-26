@@ -7,17 +7,86 @@ export function createDisplay(alternates) {
   const exitAt = .59
   const modes = Object.keys(durations)
   const sizes = [0,12,13,14,15,16]
-  const defaults = { mode: 'caret', text: true, ink: 'color', minimum: 14, splash: true, motion: true, loading: true }
+  // Boundaries belong to the original drawing, not the user's playback clock.
+  // Keeping them in source milliseconds makes 1× an exact identity mapping.
+  const out = p => exitAt + (1-exitAt)*p
+  const cuts = {
+    glyph: [['imprint',.24],['fill',.51],['hold',exitAt],['turn',out(.53)],['reveal',1]],
+    gate: [['approach',.22],['lock',.44],['hold',exitAt],['split',out(.64)],['reveal',1]],
+    caret: [
+      ['prompt',.055/1.44],['firstLine',.30/1.44],['secondLine',.545/1.44],
+      ['underline',.5],['hold',exitAt],['release',out(.19)],['glide',out(.48)],
+      ['unfold',out(.71)],['reveal',1],
+    ],
+    frame: [['brackets',.21],['focus',.51],['hold',exitAt],['dock',out(.48)],['align',out(.8)],['reveal',1]],
+    vernier: [['ruler',.14],['scan',.52],['hold',exitAt],['returnScan',out(.42)],['align',out(.8)],['reveal',1]],
+    matrix: [['scatter',.25],['assemble',.5],['hold',exitAt],['collapse',out(.61)],['reveal',1]],
+  }
+  const cycles = {glyph:1220,gate:1350,caret:900,frame:1420,vernier:1480,matrix:1600}
+  const fields = {}
+  const timings = {}
+  for (const mode of modes) {
+    const appear = {glyph:210,gate:165,caret:125,matrix:210}[mode] ?? 180
+    let start = 0
+    const phases = cuts[mode].map(([id,point]) => {
+      const end = Math.round(point*durations[mode])
+      const field = {id, start, base:end-start, min:id==='hold'?0:16, max:id==='hold'?5000:2000}
+      start = end
+      return field
+    })
+    const effects = [
+      ['cycle',cycles[mode],200,5000], ['hover',appear,0,1000], ['press',50,0,500],
+      ['toggle',160,0,1000], ['session',appear,0,2000], ['send',appear,0,2000],
+      ['stream',appear,0,2000], ['skip',140,0,500],
+    ].map(([id,base,min,max])=>({id,base,min,max}))
+    fields[mode] = {phases,effects}
+    timings[mode] = Object.fromEntries([...phases,...effects].map(f=>[f.id,f.base]))
+  }
+  const defaults = { mode: 'caret', text: true, ink: 'color', minimum: 14, splash: true, motion: true, loading: true, rate:1, timings }
+  const rate = {id:'rate',base:1,min:.25,max:4}
+  function normalize(state) {
+    const next = {...defaults,timings:{}}
+    if (modes.includes(state?.mode)) next.mode = state.mode
+    if (sizes.includes(state?.minimum)) next.minimum = state.minimum
+    if (['color','plain','system'].includes(state?.ink)) next.ink = state.ink
+    for (const k of ['text','splash','motion','loading']) {
+      if (typeof state?.[k] === 'boolean') next[k] = state[k]
+    }
+    if (Number.isFinite(state?.rate) && state.rate>=rate.min && state.rate<=rate.max)
+      next.rate = Math.round(state.rate*100)/100
+    for (const mode of modes) {
+      const entry = next.timings[mode] = {...timings[mode]}
+      for (const {id,min,max} of [...fields[mode].phases,...fields[mode].effects]) {
+        const ms = state?.timings?.[mode]?.[id]
+        if (Number.isInteger(ms) && ms>=min && ms<=max) entry[id] = ms
+      }
+    }
+    return next
+  }
   function read() {
-    const raw = localStorage.getItem(key)
-    if (!raw) return { ...defaults }
-    const state = JSON.parse(raw)
-    return Object.fromEntries(Object.entries(defaults).map(([k, fallback]) => {
-      const valid = k === 'mode' ? modes.includes(state?.mode)
-        : k === 'minimum' ? sizes.includes(state?.minimum)
-        : k === 'ink' ? ['color', 'plain', 'system'].includes(state?.ink) : typeof state?.[k] === 'boolean'
-      return [k, valid ? state[k] : fallback]
-    }))
+    try {
+      return normalize(JSON.parse(localStorage.getItem(key)))
+    } catch {
+      // A corrupt preference or blocked storage must not strand the boot overlay.
+      return normalize(null)
+    }
+  }
+  function clock(state,mode=state.mode) {
+    const values = state.timings[mode]
+    const phases = fields[mode].phases.map(f=>({...f,ms:values[f.id]}))
+    const total = phases.reduce((sum,f)=>sum+f.ms,0)
+    const duration = total/state.rate
+    function at(elapsed) {
+      if (elapsed<=0) return 0
+      if (elapsed>=duration) return 1
+      let remaining = elapsed*state.rate
+      for (const {ms,start,base} of phases) {
+        if (remaining<ms) return (start + base*remaining/ms)/durations[mode]
+        remaining -= ms
+      }
+      return 1
+    }
+    return {phases,total,duration,at}
   }
 
   const clamp = t => Math.max(0, Math.min(1, t))
@@ -485,11 +554,15 @@ export function createDisplay(alternates) {
     }
     c.restore()
   }
-  function play(canvas,mode,onDone) {
+  function play(canvas,mode,onDone,state=read()) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const timeline = clock(state,mode)
+    const skipMs = state.timings[mode].skip
     const start = performance.now()
     let frame, skipAt, finished = false, target
+    canvas.style.opacity = ''
     function skip() {
+      if (!skipMs) return finish()
       skipAt ??= performance.now()
     }
     function finish() {
@@ -501,8 +574,8 @@ export function createDisplay(alternates) {
       onDone()
     }
     function tick(now) {
-      const t = clamp((now-start)/durations[mode])
-      const fade = skipAt == null ? 0 : smooth((now-skipAt)/140)
+      const t = timeline.at(now-start)
+      const fade = skipAt == null ? 0 : smooth((now-skipAt)/skipMs)
       if (t >= 1 || fade >= 1 || reduce.matches) return finish()
       if (fade > 0) canvas.style.opacity = String(1-fade)
       // Once the dash starts moving its destination must stay consistent.
@@ -524,7 +597,7 @@ export function createDisplay(alternates) {
     if (!state.splash || matchMedia('(prefers-reduced-motion: reduce)').matches) return canvas.remove()
     Object.assign(canvas.style,{ position:'fixed', inset:'0', width:'100%', height:'100%', zIndex:'2147483646', pointerEvents:'none' })
     canvas.hidden = false
-    play(canvas,state.mode,() => canvas.remove())
+    play(canvas,state.mode,() => canvas.remove(),state)
   }
-  return { key, modes, durations, sizes, defaults, alternates, read, render, play, exitAt, boot }
+  return { key, modes, durations, sizes, defaults, alternates, rate, fields, normalize, read, clock, render, play, exitAt, boot }
 }

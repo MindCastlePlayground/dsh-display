@@ -620,7 +620,7 @@ export function createAlternates() {
           'linear-gradient(currentColor,currentColor)',
         'background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%,50% 50%,50% 50%',
         'background-size:32% 1.8px,1.8px 38%,32% 1.8px,1.8px 38%,32% 1.8px,1.8px 38%,32% 1.8px,1.8px 38%,24% 1.6px,1.6px 30%',
-        'animation:dsp-frame 1.42s cubic-bezier(.22,1,.36,1) infinite',
+        'animation:dsp-frame var(--dsp-cycle) cubic-bezier(.22,1,.36,1) infinite',
       ].join(';'),
       keyframes: `@keyframes dsp-frame {
   0%, 100% { padding: 0; opacity: .58; }
@@ -644,7 +644,7 @@ export function createAlternates() {
           'repeating-linear-gradient(90deg,currentColor 0 1.4px,transparent 1.4px 4px)',
         'background-position:0% 8%,0 24%,0 100%,0 94%',
         'background-size:2px 66%,0% 38%,100% 1.5px,100% 4px',
-        'animation:dsp-vernier 1.48s cubic-bezier(.32,0,.18,1) infinite',
+        'animation:dsp-vernier var(--dsp-cycle) cubic-bezier(.32,0,.18,1) infinite',
       ].join(';'),
       keyframes: `@keyframes dsp-vernier {
   0%, 100% { background-position: 0% 8%, 0 24%, 0 100%, 0 94%; background-size: 2px 66%, 0% 38%, 100% 1.5px, 100% 4px; opacity: .72; }

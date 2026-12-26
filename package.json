@@ -1,6 +1,6 @@
 {
   "name": "dsh-display",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness 显示与动效，提供六套启动画面、会话动效和 Inkline Duo 彩色等宽字体。",
@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node --check index.js && node --check lib/client.js",
+    "test": "node build.mjs && node --check index.js && node --check lib/client.js && node tests/timing.test.mjs",
     "prepack": "node build.mjs"
   }
 }

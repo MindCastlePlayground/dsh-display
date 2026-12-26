@@ -5,15 +5,15 @@ export function displayCSS(s, fontUrl, alternates) {
   const ink = s.ink !== 'system'
   const loader = '[data-chat-running]:not([data-holding]) > span:last-child > span[aria-hidden="true"]:first-child'
   const effects = {
-    glyph: 'background:linear-gradient(105deg,transparent 8%, currentColor 41% 61%,transparent 96%) 100% 0 / 245% 100%;mask:repeating-linear-gradient(0deg,transparent 0 13%,#000 13% 30%);animation:dsp-pass 1.22s linear infinite',
-    gate: 'background:linear-gradient(currentColor 0 44%,transparent 44% 56%,currentColor 56%);mask:repeating-linear-gradient(90deg,#000 0 26%,transparent 26% 37%);animation:dsp-lock 1.35s cubic-bezier(.4,0,.22,1) infinite',
-    caret: 'background:currentColor;clip-path:polygon(3% 18%,45% 39%,45% 57%,3% 78%,3% 58%,24% 48%,3% 38%,3% 18%,55% 60%,98% 60%,98% 78%,55% 78%,55% 60%);animation:dsp-type .9s steps(2,end) infinite',
-    matrix: 'background:radial-gradient(circle,currentColor 0 32%,transparent 36%) 0 0 / 20% 33.333%;animation:dsp-pixels 1.6s ease-in-out infinite',
+    glyph: 'background:linear-gradient(105deg,transparent 8%, currentColor 41% 61%,transparent 96%) 100% 0 / 245% 100%;mask:repeating-linear-gradient(0deg,transparent 0 13%,#000 13% 30%);animation:dsp-pass var(--dsp-cycle) linear infinite',
+    gate: 'background:linear-gradient(currentColor 0 44%,transparent 44% 56%,currentColor 56%);mask:repeating-linear-gradient(90deg,#000 0 26%,transparent 26% 37%);animation:dsp-lock var(--dsp-cycle) cubic-bezier(.4,0,.22,1) infinite',
+    caret: 'background:currentColor;clip-path:polygon(3% 18%,45% 39%,45% 57%,3% 78%,3% 58%,24% 48%,3% 38%,3% 18%,55% 60%,98% 60%,98% 78%,55% 78%,55% 60%);animation:dsp-type var(--dsp-cycle) steps(2,end) infinite',
+    matrix: 'background:radial-gradient(circle,currentColor 0 32%,transparent 36%) 0 0 / 20% 33.333%;animation:dsp-pixels var(--dsp-cycle) ease-in-out infinite',
   }
   const focus = {glyph:'inset 2px 0 0', gate:'inset 0 -2px 0',caret:'inset 0 0 0 1px',
     matrix:'inset -2px 0 0'}[s.mode] ?? 'inset 0 -1px 0'
   const enter = {glyph:'0 5px',gate:'0 0',caret:'5px 0',matrix:'-5px 0'}[s.mode] ?? '0 3px'
-  const duration = {glyph:210,gate:165,caret:125,matrix:210}[s.mode] ?? 180
+  const ms = id => (s.timings[s.mode][id]/s.rate)+'ms'
   return `
 @font-face {
   font-family: "DSH Inkline"; src: url("${fontUrl}") format("woff2"); font-display: swap;
@@ -23,6 +23,8 @@ body {
   ${s.text ? '--dsh-font-family-text:'+text+' !important; --dsw-font-family:'+text+' !important; font-family:var(--dsw-font-family);' : ''}
   ${ink ? '--dsh-font-family-code:'+mono+' !important;--ds-font-family-code:'+mono+' !important;' : ''}
   --dsp-palette:light;
+  --dsp-cycle:${ms('cycle')};
+  --dsp-switch:${s.motion ? ms('toggle') : '0ms'};
   --dsp-size:max(var(--dsh-code-font-size,11px),${ink ? s.minimum : 0}px);
 }
 body[data-ds-dark-theme] { --dsp-palette:dark }
@@ -46,7 +48,7 @@ body :is(pre.shiki, code:has([style*="--shiki-"]), [data-code-block-banner] code
 ${s.motion ? `
 [data-sidebar-scrollport] :is(button,[role="button"],[role="treeitem"],a), [data-composer-card] button, .dsp-settings button {
   transition-property:background-color,color,translate,box-shadow;
-  transition-duration:${duration}ms;
+  transition-duration:${ms('hover')};
   transition-timing-function:cubic-bezier(.2,.75,.2,1);
 }
 @media(hover:hover) {
@@ -55,14 +57,16 @@ ${s.motion ? `
     box-shadow:${focus} color-mix(in srgb,currentColor 38%,transparent);
   }
 }
-[data-composer-card] button:active:not(:disabled), .dsp-settings button:active {translate:0 1px;transition-duration:50ms}
+[data-composer-card] button:active:not(:disabled), .dsp-settings button:active {translate:0 1px;transition-duration:${ms('press')}}
 [data-composer-card]:focus-within {
   outline:1px solid color-mix(in srgb,var(--dsw-alias-state-business-primary) 34%,transparent);
   outline-offset:1px;
 }
 [data-conversation-session], [data-streaming="true"]:not(span), [data-submission-echo], .dsp-settings {
-  animation:dsp-appear ${duration}ms cubic-bezier(.2,.75,.2,1) both;
+  animation:dsp-appear ${ms('session')} cubic-bezier(.2,.75,.2,1) both;
 }
+[data-streaming="true"]:not(span) { animation-duration:${ms('stream')} }
+[data-submission-echo] { animation-duration:${ms('send')} }
 @keyframes dsp-appear { from {opacity:.1;translate:${enter}} to {opacity:1;translate:none} }
 ` : ''}
 ${s.loading ? `

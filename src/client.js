@@ -9,6 +9,15 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
       color:'Inkline Duo · 彩色', plain:'Inkline Duo · 单色', system:'跟随 DSH',
       reset:'恢复默认', error:'无法保存到当前浏览器，请允许本地存储。', reduced:'系统已开启减少动态效果。',
       sample:'中英混排', start:'开屏方案', run:'加载预览', preview:'字体预览', minimum:'代码块最小字号',
+      rate:'全局倍速', details:'精细调节', intro:'开屏', effects:'交互与加载', resetGroup:'重置本组', resetOne:'重置',
+      original:'原速时长', actual:'实际播放', precise:'精确值', skipNote:'各方案单独保存。跳过淡出不受全局倍速影响。',
+      prompt:'提示符入场', firstLine:'首行打字', secondLine:'次行打字', underline:'光标横置',
+      hold:'字标停留', release:'字标退场', glide:'光标移位', unfold:'输入框展开', reveal:'界面淡入',
+      imprint:'字印入场', fill:'墨层合拢', turn:'字母翻落', approach:'上下滑入', lock:'中线扣合', split:'字形分离',
+      brackets:'取景框入场', focus:'字母对焦', dock:'边框归位', align:'光标对齐', ruler:'标尺展开',
+      scan:'向前扫描', returnScan:'反向回扫', scatter:'点阵入场', assemble:'字形聚合', collapse:'收成三点',
+      cycle:'加载周期', hover:'按钮悬停', press:'按钮按下', toggle:'开关切换', session:'会话入场',
+      send:'消息发出', stream:'回复入场', skip:'跳过淡出',
     },
     en: {
       nav:'Display and motion', glyph:'Letterforms', gate:'Interlock', caret:'Keystroke', replay:'Replay intro', splash:'Play at startup',
@@ -17,6 +26,15 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
       color:'Inkline Duo · Color', plain:'Inkline Duo · Plain', system:'Use DSH font',
       reset:'Restore defaults', error:'Enable browser storage to save these settings.', reduced:'Reduced motion is on.',
       sample:'中英混排', start:'Intro', run:'Loading preview', preview:'Font preview', minimum:'Minimum code block size',
+      rate:'Global speed', details:'Fine tune', intro:'Intro', effects:'Interactions & loading', resetGroup:'Reset group', resetOne:'Reset',
+      original:'At 1×', actual:'Playback', precise:'Exact value', skipNote:'Saved per style. Global speed does not affect the skip fade.',
+      prompt:'Prompt in', firstLine:'First line', secondLine:'Second line', underline:'Underline',
+      hold:'Logo hold', release:'Logo out', glide:'Cursor glide', unfold:'Input unfolds', reveal:'Fade into app',
+      imprint:'Stamp in', fill:'Ink settles', turn:'Letters turn', approach:'Slide in', lock:'Interlock', split:'Split apart',
+      brackets:'Brackets in', focus:'Focus', dock:'Frame docks', align:'Cursor aligns', ruler:'Ruler opens',
+      scan:'Scan forward', returnScan:'Scan back', scatter:'Dots enter', assemble:'Letters form', collapse:'Dots collapse',
+      cycle:'Loading cycle', hover:'Button hover', press:'Button press', toggle:'Switch slide', session:'Session in',
+      send:'Message sent', stream:'Reply in', skip:'Skip fade',
     },
   }
   return {
@@ -52,7 +70,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
           if (playing) {
             // Match the viewport used at startup, even inside a scrolling settings dialog.
             el.showPopover()
-            return display.play(el,mode,finish)
+            return display.play(el,mode,finish,value)
           }
           const draw = () => display.render(el,mode,.72,document.body.hasAttribute('data-ds-dark-theme'),true)
           const resize = new ResizeObserver(draw)
@@ -63,6 +81,83 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
           return () => { resize.disconnect(); theme.disconnect() }
         },[mode,playing,finish])
         return h('canvas', { ref:canvas, 'aria-hidden':true, popover:playing?'manual':undefined, className: playing ? 'dsp-preview' : 'dsp-art' })
+      }
+      function TimingField({field,amount,change,highlight}) {
+        const {id,base,min,max} = field
+        const rate = id==='rate'
+        const unit = rate ? '×' : 'ms'
+        const label = t(id)
+        const [draft,setDraft] = React.useState(null)
+        const limits = {min,max,step:rate ? .01 : 1}
+        function commit(input) {
+          if (draft!==null && input.value!=='') {
+            const scale = rate ? 100 : 1
+            const n = Math.round(input.valueAsNumber*scale)/scale
+            if (Number.isFinite(n)) change(Math.min(max,Math.max(min,n)))
+          }
+          setDraft(null)
+        }
+        const reset = t('resetOne')+' · '+label+' ('+base+' '+unit+')'
+        return h('div',{className:'dsp-field','data-param':id,'data-changed':amount!==base || undefined,
+          onPointerEnter:()=>highlight?.(id),onFocus:()=>highlight?.(id)},
+          h('label',{htmlFor:'dsp-'+id},label),
+          h('input',{...limits,type:'range',id:'dsp-'+id,value:amount,'aria-valuetext':amount+' '+unit,
+            style:{'--value':100*(amount-min)/(max-min)+'%','--base':100*(base-min)/(max-min)+'%'},
+            onChange:e=>change(e.target.valueAsNumber)}),
+          h('label',{className:'dsp-number'},
+            h('input',{...limits,type:'number',inputMode:rate?'decimal':'numeric',
+              'aria-label':label+' · '+t('precise')+' ('+unit+')',
+              value:draft ?? (rate?amount.toFixed(2):amount),
+              onChange:e=>setDraft(e.target.value),onBlur:e=>commit(e.target),
+              onKeyDown:e=>{
+                if (e.key==='Enter') { e.preventDefault(); e.currentTarget.blur() }
+                if (e.key==='Escape' && draft!==null) { e.stopPropagation(); setDraft(null) }
+              }}),unit),
+          h('button',{className:'dsp-undo',type:'button',title:reset,'aria-label':reset,disabled:amount===base,
+            onClick:()=>change(base)},
+            h('svg',{width:15,height:15,viewBox:'0 0 20 20',fill:'none',stroke:'currentColor',strokeWidth:1.6,
+              strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},
+              h('path',{d:'M3 3v5h5M3.5 7.5a7 7 0 1 1 .3 5.8'}))))
+      }
+      function SpeedPanel({s,save}) {
+        const [open,setOpen] = React.useState(false)
+        const [group,setGroup] = React.useState('intro')
+        const [active,highlight] = React.useState(null)
+        const {mode} = s
+        const timeline = display.clock(s)
+        const intro = group==='intro'
+        const fields = intro ? timeline.phases : display.fields[mode].effects
+        const values = s.timings[mode]
+        const selected = fields.find(f=>f.id===active)
+        const update = patch => save({timings:{...value.timings,[mode]:{...value.timings[mode],...patch}}})
+        const reset = () => update(Object.fromEntries(fields.map(f=>[f.id,f.base])))
+        const ms = n => Math.round(n)+' ms'
+        const sample = selected?.id ?? 'cycle'
+        return h('div',{className:'dsp-tempo'},
+          h('div',{className:'dsp-speed'},
+            h(TimingField,{field:display.rate,amount:s.rate,change:rate=>save({rate})}),
+            h('button',{type:'button',className:'dsp-expand','aria-expanded':open,onClick:()=>setOpen(!open)},
+              t('details'),h('svg',{width:14,height:14,viewBox:'0 0 16 16','aria-hidden':true},
+                h('path',{d:'M3 6l5 5 5-5',stroke:'currentColor',fill:'none',strokeWidth:1.6})))),
+          open && h('div',{className:'dsp-tuning'},
+            h('div',{className:'dsp-tools'},
+              h('div',{className:'dsp-tabs',role:'group','aria-label':t('details')},
+                ['intro','effects'].map(key=>h('button',{key,type:'button','aria-pressed':group===key,
+                  onClick:()=>{setGroup(key);highlight(null)}},key==='intro'?t(mode)+' · '+t(key):t(key)))),
+              h('button',{type:'button',className:'dsp-reset-group',onClick:reset,
+                disabled:fields.every(f=>values[f.id]===f.base)},t('resetGroup'))),
+            h('div',{className:'dsp-summary'},
+              h('span',null,intro ? t('original')+' '+ms(timeline.total) : t(mode)+' · '+t(sample)+' '+ms(values[sample])),
+              h('span',null,t('actual'),' ',h('b',null,ms(intro?timeline.duration:values[sample]/(sample==='skip'?1:s.rate))))),
+            intro && h('div',{className:'dsp-timeline'},
+              fields.map(f=>h('button',{type:'button',key:f.id,style:{flexGrow:f.ms},
+                title:t(f.id)+' · '+ms(f.ms/s.rate),'aria-label':t(f.id)+' · '+ms(f.ms/s.rate),
+                'data-active':active===f.id||undefined,onPointerEnter:()=>highlight(f.id),onFocus:()=>highlight(f.id),
+                onClick:e=>e.currentTarget.closest('.dsp-tuning').querySelector('#dsp-'+f.id).focus()}))),
+            h('div',{className:'dsp-params'},
+              fields.map(field=>h(TimingField,{key:mode+field.id,field,amount:values[field.id],
+                change:ms=>update({[field.id]:ms}),highlight}))),
+            !intro && h('div',{className:'dsp-note'},t('skipNote'))))
       }
       function Settings() {
         const s = usePreferences()
@@ -91,11 +186,12 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
           error && h('div',{role:'alert'},t('error')),
           h('div',{className:'dsp-choices',role:'group','aria-label':t('start')},
             display.modes.map(mode => h('button',{ key:mode,type:'button','aria-pressed':s.mode===mode,onClick:()=>save({mode})},
-              h(Drawing,{mode}), h('span',null,t(mode)),h('small',null,display.durations[mode]+' ms')))),
+              h(Drawing,{mode}), h('span',null,t(mode)),h('small',null,Math.round(display.clock(s,mode).duration)+' ms')))),
           h('div',{className:'dsp-row dsp-actions'},
             h('span', null,h('i',{className:'dsp-load','aria-hidden':true}),t('run')),
             h('span',{className:'dsp-reduced'},t('reduced')),
             h('button',{type:'button',className:'dsp-replay',onClick:()=>setPlaying(true)},t('replay'))),
+          h(SpeedPanel,{s,save}),
           h('div',{className:'dsp-group'},toggle('splash'),toggle('motion'),toggle('loading')),
           h('div',{className:'dsp-group'},toggle('text'),
             h('label',{className:'dsp-row'},t('ink'),h('select',{value:s.ink,onChange:e=>save({ink:e.target.value})},
