@@ -6,12 +6,12 @@
 
 ## 安装
 
-下载 `dsh-display-0.3.0.tgz`，保存在长期使用的目录中。完全退出需要安装插件的客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
+下载 `dsh-display-0.3.1.tgz`，保存在长期使用的目录中。完全退出需要安装插件的客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
 
 | 客户端 | 安装命令 |
 | --- | --- |
-| Web | `dsh plugin --profile web add ./dsh-display-0.3.0.tgz` |
-| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-display-0.3.0.tgz` |
+| Web | `dsh plugin --profile web add ./dsh-display-0.3.1.tgz` |
+| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-display-0.3.1.tgz` |
 
 重新打开客户端，在「设置 → 显示与动效」选择开屏、加载动画和字体。Web 和桌面客户端分别保存选择。若要从本地源码安装，也可在「插件 → 添加插件」选择插件目录。
 

@@ -47,13 +47,13 @@ body :is(pre.shiki, code:has([style*="--shiki-"]), [data-code-block-banner] code
 @media(prefers-reduced-motion:no-preference) {
 ${s.motion ? `
 [data-sidebar-scrollport] :is(button,[role="button"],[role="treeitem"],a), [data-composer-card] button, .dsp-settings button {
-  transition-property:background-color,color,translate,box-shadow;
+  transition-property:background-color,color,box-shadow;
   transition-duration:${ms('hover')};
   transition-timing-function:cubic-bezier(.2,.75,.2,1);
 }
+[data-composer-card] button, .dsp-settings button { transition-property:background-color,color,translate,box-shadow }
 @media(hover:hover) {
   [data-sidebar-scrollport] :is(button,[role="button"],[role="treeitem"],a):not(:disabled):hover {
-    translate:${s.mode==='gate'?'0':'2px'} 0;
     box-shadow:${focus} color-mix(in srgb,currentColor 38%,transparent);
   }
 }
