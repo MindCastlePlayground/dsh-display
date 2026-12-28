@@ -1,8 +1,9 @@
-export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
+export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeHeading, updates, clientVersion) {
   const h = React.createElement
   const ns = 'dsh-display'
   const strings = {
     zh: {
+      ...updates.zh,
       nav:'显示与动效', glyph:'字印', gate:'合闸', caret:'落键', replay:'重播开屏', splash:'启动时播放',
       matrix:'点阵', ...Object.fromEntries(display.alternates.map(a=>[a.id,a.title])),
       motion:'交互动效', loading:'加载动效', text:'中文优先使用鸿蒙黑体', ink:'代码字体',
@@ -20,6 +21,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
       send:'消息发出', stream:'回复入场', skip:'跳过淡出',
     },
     en: {
+      ...updates.en,
       nav:'Display and motion', glyph:'Letterforms', gate:'Interlock', caret:'Keystroke', replay:'Replay intro', splash:'Play at startup',
       matrix:'Dot matrix', ...Object.fromEntries(display.alternates.map(a=>[a.id,a.en])),
       motion:'Interaction motion', loading:'Loading animation', text:'Prefer HarmonyOS Sans for Chinese', ink:'Code typeface',
@@ -38,7 +40,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
     },
   }
   return {
-    inject:['slots','locale'],
+    inject:['slots','locale','connection'],
     apply(ctx) {
       let value = display.read()
       const listeners = new Set()
@@ -52,6 +54,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
       }
       const usePreferences = () => React.useSyncExternalStore(subscribe, () => value)
       const t = ctx.locale.bind(ns)
+      const UpdateHeading = makeHeading(React, ctx, t, clientVersion)
       ctx.effect(() => ctx.locale.register(ns,strings))
       ctx.effect(() => {
         const sync = event => { if (event.key === display.key) publish(display.read()) }
@@ -181,8 +184,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl) {
           }))
         }
         return h('section',{className:'dsp-settings','aria-label':t('nav')},
-          h('div',{className:'dsp-row dsp-heading'},h('h2',null,t('nav')),
-            h('button',{type:'button',onClick:()=>save(display.defaults)},t('reset'))),
+          h(UpdateHeading,{reset:()=>save(display.defaults)}),
           error && h('div',{role:'alert'},t('error')),
           h('div',{className:'dsp-choices',role:'group','aria-label':t('start')},
             display.modes.map(mode => h('button',{ key:mode,type:'button','aria-pressed':s.mode===mode,onClick:()=>save({mode})},

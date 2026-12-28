@@ -6,16 +6,25 @@
 
 ## 安装
 
-下载 `dsh-display-0.3.1.tgz`，保存在长期使用的目录中。完全退出需要安装插件的客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
+下载 `dsh-display-0.4.0.tgz`，保存在长期使用的目录中。完全退出需要安装插件的客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
 
 | 客户端 | 安装命令 |
 | --- | --- |
-| Web | `dsh plugin --profile web add ./dsh-display-0.3.1.tgz` |
-| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-display-0.3.1.tgz` |
+| Web | `dsh plugin --profile web add ./dsh-display-0.4.0.tgz` |
+| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-display-0.4.0.tgz` |
 
 重新打开客户端，在「设置 → 显示与动效」选择开屏、加载动画和字体。Web 和桌面客户端分别保存选择。若要从本地源码安装，也可在「插件 → 添加插件」选择插件目录。
 
 升级后重新加载客户端，原有字体、动效开关和开屏方案会保留。初始倍速为 1×，各段时长沿用 0.2.1 的节奏。
+
+## 更新插件
+
+从 0.4.0 起，在「设置 → 显示与动效」顶部点击「检查更新」。打开设置只读取本机状态。旧版需要先手动安装一次带有更新入口的版本。
+
+- 发现新版本后，可查看更新日志并选择「下载并安装」，或选「仅下载」，之后再点「立即安装」。下载中可取消，保留的进度可用于续传。
+- 安装前会核对 GitHub 发布包的 SHA-256、包名和版本。支持热替换的宿主会在原页面加载新版本，显示「已更新」后无需重启或刷新。Web 和 Desktop 分别更新。如果宿主要求重启，更新面板会明确提示。
+- 从本地源码目录链接的插件只提供下载，保留原来的源码链接。安装包保存在当前配置目录的 `dsh-display/updates` 下，请保留正在使用的安装包。
+- 如果连接失败，可运行「网络诊断」，展开「诊断日志」复制记录，或点「调用 DSH 分析日志」将诊断信息发送到新会话。更新支持系统与环境变量代理，可通过 `DSP_UPDATE_PROXY` 单独指定 HTTP 或 HTTPS 代理。
 
 ## 调节速度
 
@@ -56,8 +65,10 @@
 
 ## 从源码构建
 
-使用 Node.js 22 或更新版本。运行 `npm test` 生成客户端、检查入口并测试计时逻辑，运行 `npm pack` 在当前目录生成安装包。
+使用 Node.js 22 或更新版本。运行 `npm test` 生成客户端、检查入口并测试计时、网络和更新流程，运行 `npm pack` 在当前目录生成安装包。
 
-## 字体许可
+## 许可
 
 字体按 SIL Open Font License 1.1 提供，原始声明和 GPU Lexer 的许可见 [licenses](licenses/)。鸿蒙黑体仅按名称调用。
+
+版本比较与代理处理改编自 [DSH 会话工作台](https://github.com/MindCastlePlayground/dsh-session-workbench)，保留其 [MIT 许可](licenses/LICENSE-dsh-session-workbench.txt)。
