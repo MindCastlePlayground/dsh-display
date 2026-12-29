@@ -2,7 +2,7 @@ import { createDisplay } from './src/motion.js'
 import { createAlternates } from './src/alternates.js'
 import { registerUpdater } from './src/updater/host.js'
 
-export const name = 'dsh-display'
+export const name = 'dsh-inkmotion'
 
 // Run before the client module graph, alongside the native boot page.
 export function apply(ctx) {

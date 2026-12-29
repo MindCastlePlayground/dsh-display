@@ -13,12 +13,12 @@
 }
 .dsp-settings button:hover { background:var(--fill) }
 .dsp-settings :focus-visible { outline:2px solid var(--accent);outline-offset:2px }
-.dsp-settings h2 { font:600 18px/1.25 var(--dsw-font-family); margin:0 }
+.dsp-settings h2 { font:650 20px/1.2 var(--dsw-font-family); letter-spacing:-.035em; margin:0 }
 .dsp-settings .dsp-heading { padding:0 0 16px; flex-wrap:wrap }
 .dsp-heading h2,.dsp-heading-actions,.dsp-update-top,.dsp-update-actions,.dsp-update-meta,.dsp-file {
   display:flex; align-items:center; gap:8px; flex-wrap:wrap;
 }
-.dsp-heading h2 small,.dsp-update-meta { font:400 12px/1.5 var(--dsw-font-family); color:var(--dsw-alias-label-secondary) }
+.dsp-heading h2 small,.dsp-update-meta { letter-spacing:normal; font:400 12px/1.5 var(--dsw-font-family); color:var(--dsw-alias-label-secondary) }
 .dsp-heading-actions { margin-left:auto }
 .dsp-settings .dsp-check { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:var(--accent) }
 .dsp-settings button:disabled { opacity:.58; cursor:default }

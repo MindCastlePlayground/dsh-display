@@ -2,17 +2,56 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDisplay } from '../src/motion.js'
 import { createAlternates } from '../src/alternates.js'
+import { displayCSS } from '../src/styles.js'
 
 const display = createDisplay(createAlternates())
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`)
+
+test('session timing animates the composer without hiding a restored transcript', () => {
+  const prefs = display.normalize({ ...display.defaults, motion: true, rate: 2 })
+  const css = displayCSS(prefs, '', display.alternates)
+  const ms = prefs.timings[prefs.mode].session / prefs.rate
+  assert.ok(css.includes(`animation:dsp-session ${ms}ms`))
+  assert.match(css, /\[data-conversation-session\] \[data-composer-card\]\s*\{\s*animation:dsp-session/)
+  assert.doesNotMatch(css, /\[data-conversation-session\]\s*[,\{]/)
+  const withoutMotion = displayCSS({ ...prefs, motion: false }, '', display.alternates)
+  assert.doesNotMatch(withoutMotion, /(?:animation:|@keyframes )dsp-session\s/)
+  assert.match(withoutMotion, /animation:dsp-page-out/)
+})
+
+test('history feedback follows loading preferences independently of the startup splash', () => {
+  const css = loading => displayCSS({ ...display.defaults, splash: false, loading }, '', display.alternates)
+  const enabled = css(true)
+  assert.match(enabled, /\.dsp-session-sweep::after/)
+  assert.match(enabled, /\[data-chat-flow\] > \[class\$="_hint"\]:first-child::after/)
+  assert.doesNotMatch(css(false), /dsp-ink-lines|dsp-page-out/)
+  assert.ok(enabled.indexOf('dsp-ink-lines') > enabled.indexOf('prefers-reduced-motion:no-preference'))
+})
 
 test('legacy settings retain defaults', () => {
   const prefs = display.normalize({ mode: 'glyph', ink: 'plain', splash: false })
   assert.equal(prefs.mode, 'glyph')
   assert.equal(prefs.ink, 'plain')
   assert.equal(prefs.splash, false)
+  assert.equal(prefs.gpu, false)
   assert.equal(prefs.rate, 1)
   assert.deepEqual(prefs.timings, display.defaults.timings)
+})
+
+test('GPU preference only promotes transient animation surfaces', () => {
+  const css = options => displayCSS(display.normalize(options), '', display.alternates)
+  assert.equal(display.normalize({ gpu:'false' }).gpu, false)
+  assert.doesNotMatch(css({ gpu:false }), /will-change:/)
+  assert.match(css({ gpu:true }), /\.dsp-session-sweep::after,[^{]+\{\s*will-change:transform,opacity/)
+  assert.doesNotMatch(css({ gpu:true, loading:false }), /will-change:transform/)
+  assert.doesNotMatch(css({ gpu:true }), /\[data-conversation-session\][^{]*\{[^}]*will-change:/)
+})
+
+test('font preferences are independent of animation and host font opt-outs', () => {
+  const css = options => displayCSS(display.normalize(options), '', display.alternates)
+  assert.match(css({ ink:'plain' }), /font-size:max\(1em,min\(14px,/)
+  assert.doesNotMatch(css({ ink:'system' }), /:not\(pre\) > code/)
+  assert.doesNotMatch(css({ text:false }), /DSH Harmony Regular/)
 })
 
 test('default clocks follow original progress', () => {

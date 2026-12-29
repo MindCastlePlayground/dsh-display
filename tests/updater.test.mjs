@@ -10,7 +10,7 @@ import { createUpdater, registerUpdater } from '../src/updater/host.js'
 import { checkRelease, download, verifyFile } from '../src/updater/release.js'
 
 const version = '2.0.0'
-const name = 'dsh-display'
+const name = 'dsh-inkmotion'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const manifest = (pkgName = name) => ({ name: pkgName, version, dsh: { bundle: {} } })
 
@@ -52,7 +52,7 @@ function mockGet(bytes, calls = []) {
 }
 
 async function fixture(t, { spec = '1.0.0', manager, bytes = archive() } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-display-test-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-inkmotion-test-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const pkgDir = join(dir, 'node_modules', name)
   await mkdir(pkgDir, { recursive: true })
@@ -92,6 +92,7 @@ test('requests are user initiated and RPC rejects non-owners', async t => {
   updater.request('check')
   assert.equal((await settled(updater)).state, 'available')
   assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'https://api.github.com/repos/MindCastlePlayground/dsh-ink-motion/releases/latest')
 })
 
 test('only stable tagged releases with exactly one matching asset are accepted', async () => {
@@ -104,6 +105,12 @@ test('only stable tagged releases with exactly one matching asset are accepted',
     { assets: [...metadata(bytes).assets, ...metadata(bytes).assets] },
     { assets: [{ ...metadata(bytes).assets[0], digest: 'sha256:bad' }] },
   ]) await assert.rejects(check(metadata(bytes, override)), /invalidRelease|invalidAsset/)
+})
+
+test('a release published under the old name cannot be offered as an InkMotion update', async () => {
+  const get = async () => Response.json({ tag_name: 'v0.4.0', assets: [{ name: 'dsh-display-0.4.0.tgz' }] })
+  assert.equal((await checkRelease({ current: '0.4.0', get })).version, '0.4.0')
+  await assert.rejects(checkRelease({ current: '0.3.0', get }), /invalidAsset/)
 })
 
 test('a current release does not offer a download or install', async t => {
@@ -121,16 +128,16 @@ test('a current release does not offer a download or install', async t => {
 
 test('the release page uses the exact asset row when GitHub limits API calls', async () => {
   const bytes = archive()
-  const root = 'https://github.com/MindCastlePlayground/dsh-display/releases'
+  const root = 'https://github.com/MindCastlePlayground/dsh-ink-motion/releases'
   const get = async (url, options) => {
     if (url.startsWith('https://api.github.com/')) return new Response(null, { status: 429 })
     assert.equal(options.headers.Authorization, undefined)
     if (url === root + '/latest') return Response.redirect(root + '/tag/v2.0.0')
     if (url === root + '/expanded_assets/v2.0.0') return new Response(
       '<li><a href="other.tgz"></a><input value="sha256:' + '0'.repeat(64) + '"></li>' +
-      '<li><a href="/MindCastlePlayground/dsh-display/releases/download/v2.0.0/dsh-display-2.0.0.tgz"></a>' +
+      '<li><a href="/MindCastlePlayground/dsh-ink-motion/releases/download/v2.0.0/dsh-inkmotion-2.0.0.tgz"></a>' +
       '<clipboard-copy value="sha256:' + hash(bytes) + '"></clipboard-copy></li>')
-    assert.equal(url, root + '/download/v2.0.0/dsh-display-2.0.0.tgz')
+    assert.equal(url, root + '/download/v2.0.0/dsh-inkmotion-2.0.0.tgz')
     assert.equal(options.method, 'HEAD')
     return new Response(null, { headers: { 'content-length': bytes.length } })
   }
@@ -138,14 +145,14 @@ test('the release page uses the exact asset row when GitHub limits API calls', a
 })
 
 test('archive identity and digest are checked before use', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-display-archive-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-inkmotion-archive-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const file = join(dir, 'test.tgz')
   const bytes = archive()
   await writeFile(file, bytes)
   await verifyFile(file, release(bytes))
   await assert.rejects(verifyFile(file, { ...release(bytes), sha256: '0'.repeat(64) }), /checksum/)
-  for (const pkg of [manifest('another-plugin'), { ...manifest(), version: '1.0.0' }, { name, version }]) {
+  for (const pkg of [manifest('dsh-display'), manifest('another-plugin'), { ...manifest(), version: '1.0.0' }, { name, version }]) {
     const other = archive(pkg)
     await writeFile(file, other)
     await assert.rejects(verifyFile(file, release(other)), /wrongPackage/)
@@ -153,7 +160,7 @@ test('archive identity and digest are checked before use', async t => {
 })
 
 test('cancelled downloads retain a partial file and resume with Range', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-display-resume-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-inkmotion-resume-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
   const bytes = archive()
   const controller = new AbortController()

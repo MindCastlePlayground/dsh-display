@@ -28,20 +28,60 @@ body {
   --dsp-size:max(var(--dsh-code-font-size,11px),${ink ? s.minimum : 0}px);
 }
 body[data-ds-dark-theme] { --dsp-palette:dark }
+@container style(--dsp-palette: light) or style(--dsp-palette: dark) {
+  style[data-dsp-style] { --dsp-style-query:1 }
+}
+[data-conversation-scroll] { --dsp-overlay-scroll:0 }
+${s.text ? `
+/* Medium CJK stems merge in the small text presets. Use the regular face
+   at that size without changing the user's text scale or heading weight. */
+@font-face {
+  font-family:"DSH Harmony Regular";
+  src:local("HarmonyOS Sans SC Regular"),local("HarmonyOS_Sans_SC_Regular");
+}
+@container style(--dsh-content-font-size: 10px) or style(--dsh-content-font-size: 11px)
+        or style(--dsh-content-font-size: 12px) or style(--dsh-content-font-size: 13px) {
+  [data-conversation-session] :is([class*="_markdown"],[data-composer-input]) {
+    font-family:"Segoe UI", "DSH Harmony Regular", "Microsoft YaHei UI", sans-serif;
+  }
+}` : ''}
+/* Resolve a restored split in one layout pass. User-initiated sidebar
+   toggles and resizes keep the host's own motion. */
+[data-dsp-opening][data-animating]:has(> [data-rightbar-col] [data-sidechat]) {
+  transition-property:none !important;
+}
 ${ink ? `
 ${s.minimum ? `
 body [data-code-block-content] pre {
   font-size:var(--dsp-size);
   line-height:calc(var(--dsp-size) + 8px);
+}
+/* Tool cards render rows, not pre elements. Leave their toolbar and
+   native diff and syntax colours to the host. */
+body [data-chat-flow] :is([data-diff],[data-read]) > :last-child {
+  --dsw-font-markdown-code-block:400 var(--dsp-size)/calc(var(--dsp-size) + 8px) var(--ds-font-family-code);
+  font-variation-settings:"THME" 0;
+  font-feature-settings:"rlig" 0;
 }` : ''}
 body :is(pre,code,kbd,samp,[data-code-block-content]) {
   font-family:var(--ds-font-family-code) !important;
-  font-kerning:none; font-feature-settings:"rlig" 1; text-autospace:no-autospace;
+  font-kerning:none; font-feature-settings:"rlig" ${s.ink === 'color' ? 1 : 0}; text-autospace:no-autospace;
   font-variation-settings:"THME" ${s.ink === 'color' ? 1 : 0},"DPTH" 75;
   font-palette:var(--dsp-palette);
 }
-body :is(pre.shiki, code:has([style*="--shiki-"]), [data-code-block-banner] code) :is(code,span) {
+/* Override Markdown's 0.875em even in nested list items. Keep the inline
+   advance on the text baseline and allow a long filename to wrap in SideChat. */
+body [data-conversation-session] [class*="_markdown"] :not(pre) > code {
+  display:inline;
+  font-size:max(1em,min(14px,var(--dsp-size),calc(1em + 2px))) !important;
+  line-height:inherit;
+  overflow-wrap:anywhere;
+  box-decoration-break:clone;
+}
+body :is(pre.shiki, [data-code-block-banner] code) :is(code,span),
+body [data-code-block-content] code > .line > span[style*="--shiki-"] {
   font-variation-settings:"THME" 0;
+  font-feature-settings:"rlig" 0;
 }
 ` : ''}
 @media(prefers-reduced-motion:no-preference) {
@@ -62,14 +102,68 @@ ${s.motion ? `
   outline:1px solid color-mix(in srgb,var(--dsw-alias-state-business-primary) 34%,transparent);
   outline-offset:1px;
 }
-[data-conversation-session], [data-streaming="true"]:not(span), [data-submission-echo], .dsp-settings {
-  animation:dsp-appear ${ms('session')} cubic-bezier(.2,.75,.2,1) both;
+[data-conversation-session] [data-composer-card] {
+  animation:dsp-session ${ms('session')} cubic-bezier(.2,.75,.2,1);
+}
+@keyframes dsp-session { from {opacity:.82} to {opacity:1} }
+[data-streaming="true"]:not(span), [data-submission-echo], .dsp-settings {
+  animation:dsp-appear ${ms('session')} cubic-bezier(.2,.75,.2,1) backwards;
 }
 [data-streaming="true"]:not(span) { animation-duration:${ms('stream')} }
 [data-submission-echo] { animation-duration:${ms('send')} }
 @keyframes dsp-appear { from {opacity:.1;translate:${enter}} to {opacity:1;translate:none} }
 ` : ''}
 ${s.loading ? `
+${s.gpu ? `
+.dsp-session-rail {will-change:transform}
+.dsp-session-sweep, [data-chat-flow] > [class$="_hint"]:first-child::after {
+  will-change:opacity;
+}
+.dsp-session-sweep::after, ${loader}::after, .dsp-load::after {
+  will-change:transform,opacity;
+}` : ''}
+.dsp-session-rail {
+  position:absolute;inset:0 auto auto 0;width:calc(100% - var(--dsh-chat-end-inset,0px));
+  height:48px;z-index:8;pointer-events:none;contain:strict;
+}
+.dsp-session-sweep[data-rail]::after {display:none}
+/* The sweep lives inside each pane, above the old transcript and below
+   the sticky composer. Only transform and opacity change while Chat is busy. */
+.dsp-session-sweep {
+  position:absolute;inset:0 var(--dsh-chat-end-inset,0px) 120px 0;
+  z-index:8;pointer-events:none;overflow:hidden;contain:strict;
+  color:var(--dsw-alias-state-business-primary);
+  background:linear-gradient(180deg,color-mix(in srgb,currentColor 5%,var(--dsw-alias-bg-base)),var(--dsw-alias-bg-base) 52%);
+  animation:dsp-page-out 265ms ease-out both;
+}
+.dsp-session-sweep::after {
+  content:"";position:absolute;inset:0 auto 0 0;width:56%;
+  background:linear-gradient(90deg,transparent,currentColor 56%,transparent) top / 100% 2px no-repeat,
+    radial-gradient(ellipse 48% 56% at 50% 0%,color-mix(in srgb,currentColor 14%,transparent),transparent);
+  animation:dsp-scan-page calc(var(--dsp-cycle)*.6) cubic-bezier(.33,0,.67,1) infinite;
+}
+@keyframes dsp-page-out { 0%,45%{opacity:0} 100%{opacity:.62} }
+@keyframes dsp-scan-page { from{transform:translateX(-100%)} to{transform:translateX(185%)} }
+
+/* The native history hint is local to its flow. Its removal also ends the
+   animation, independently in main, embedded and right-hand conversations. */
+[data-chat-flow] > [class$="_hint"]:first-child {
+  position:relative;overflow:hidden;isolation:isolate;
+  padding-bottom:clamp(0px,calc(var(--dsh-conversation-viewport-height,100vh) - var(--dsh-composer-height,0px) - 80px),144px);
+}
+[data-chat-flow] > [class$="_hint"]:first-child::before,
+[data-chat-flow] > [class$="_hint"]:first-child::after {
+  content:"";position:absolute;inset:30px 0 0;pointer-events:none;
+  mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 120' preserveAspectRatio='none'><path d='M4 4H355 M4 26H432 M4 48H274 M4 88H394 M4 110H206' stroke='white' stroke-width='8' stroke-linecap='round'/></svg>") left top / 100% 120px no-repeat;
+}
+[data-chat-flow] > [class$="_hint"]:first-child::before {
+  background:color-mix(in srgb,var(--dsw-alias-label-secondary) 13%,transparent);
+}
+[data-chat-flow] > [class$="_hint"]:first-child::after {
+  background:linear-gradient(95deg,transparent 5%,color-mix(in srgb,var(--dsw-alias-state-business-primary) 17%,transparent),transparent 95%);
+  animation:dsp-ink-lines var(--dsp-cycle) ease-in-out infinite;
+}
+@keyframes dsp-ink-lines { 0%,100%{opacity:.16} 48%{opacity:1} }
 ${loader} > * {display:none}
 ${loader}::after, .dsp-load::after {content:"";display:block;width:100%;height:100%;${extra ? extra.loader : effects[s.mode]}}
 @keyframes dsp-pass { from {background-position:100% 0} to {background-position:0 0} }
@@ -86,8 +180,10 @@ ${extra?.keyframes ?? ''}
   72% {scale:.77 .8}
 }
 ` : ''}
+${s.gpu ? '#dsp-boot, .dsp-preview:popover-open {will-change:opacity}' : ''}
 }
 .dsp-load {display:inline-block; width:20px; height:16px; color:var(--dsw-alias-label-deep-diving)}
+@media(prefers-reduced-motion:reduce){.dsp-session-sweep{display:none}}
 ${!s.loading ? '.dsp-load::after { content:"···" }' : ''}
 @media(prefers-reduced-motion:reduce){.dsp-load::after { content:"···" }}
 `

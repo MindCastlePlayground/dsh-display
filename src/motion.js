@@ -42,14 +42,14 @@ export function createDisplay(alternates) {
     fields[mode] = {phases,effects}
     timings[mode] = Object.fromEntries([...phases,...effects].map(f=>[f.id,f.base]))
   }
-  const defaults = { mode: 'caret', text: true, ink: 'color', minimum: 14, splash: true, motion: true, loading: true, rate:1, timings }
+  const defaults = { mode: 'caret', text: true, ink: 'color', minimum: 14, splash: true, motion: true, loading: true, gpu: false, rate:1, timings }
   const rate = {id:'rate',base:1,min:.25,max:4}
   function normalize(state) {
     const next = {...defaults,timings:{}}
     if (modes.includes(state?.mode)) next.mode = state.mode
     if (sizes.includes(state?.minimum)) next.minimum = state.minimum
     if (['color','plain','system'].includes(state?.ink)) next.ink = state.ink
-    for (const k of ['text','splash','motion','loading']) {
+    for (const k of ['text','splash','motion','loading','gpu']) {
       if (typeof state?.[k] === 'boolean') next[k] = state[k]
     }
     if (Number.isFinite(state?.rate) && state.rate>=rate.min && state.rate<=rate.max)
@@ -472,16 +472,17 @@ export function createDisplay(alternates) {
   }
 
   // The ink resolves first. The paper then gives way to the running shell.
-  function render(canvas,mode,progress,dark,miniature=false,destination) {
+  function render(canvas,mode,progress,dark,miniature=false,destination,gpu=false) {
     const w=canvas.clientWidth, h=canvas.clientHeight
     if (!w || !h) return
-    const dpr=Math.min(devicePixelRatio,2,2160/w)
+    // Keep 1440p at native resolution. Bound the backing store on large HiDPI monitors.
+    const dpr=Math.min(devicePixelRatio,2,4096/w,Math.sqrt(8294400/(w*h)))
     const width=Math.round(w*dpr), height=Math.round(h*dpr)
     if (canvas.width!==width || canvas.height!==height) {
       canvas.width=width
       canvas.height=height
     }
-    const c=canvas.getContext('2d')
+    const c=canvas.getContext('2d',gpu ? {desynchronized:true,willReadFrequently:false} : undefined)
     const ink=dark ? 246 : 16, paper=dark ? 18 : 247
     c.setTransform(width/w,0,0,height/h,0,0)
     c.clearRect(0,0,w,h)
@@ -583,7 +584,7 @@ export function createDisplay(alternates) {
       if (mode==='caret' && t>exitAt && (target===undefined || target || t<exitAt+.025)) {
         target=composerRect(canvas) ?? target ?? null
       }
-      render(canvas, mode, t, document.body.hasAttribute('data-ds-dark-theme'),false,target)
+      render(canvas, mode, t, document.body.hasAttribute('data-ds-dark-theme'),false,target,state.gpu)
       frame = requestAnimationFrame(tick)
     }
     window.addEventListener('keydown',skip,true)

@@ -63,7 +63,7 @@ export const updateStrings = Object.fromEntries(['zh','en'].map((locale, i) => [
   locale, Object.fromEntries(Object.entries(messages).map(([key, pair]) => [key, pair[i]])),
 ]))
 
-export function createUpdateHeading(React, ctx, t, clientVersion) {
+export function createUpdateHeading(React, ctx, t, clientVersion, Icon) {
   const h = React.createElement
   const api = (action) => ctx.connection.rpc.call('/dsp-updater', action, {})
   const busy = ['checking','downloading','installing','diagnosing','analyzing']
@@ -148,7 +148,7 @@ export function createUpdateHeading(React, ctx, t, clientVersion) {
     const trigger = canCheck ? t('check') : visible ? t('pluginUpdate') : t(title)+(showVersion ? ' v'+latest.version : '')
     return h(React.Fragment,null,
       h('div',{className:'dsp-row dsp-heading'},
-        h('h2',null,t('nav'), clientVersion && h('small',null,'v'+clientVersion)),
+        h('h2',null,h(Icon,{size:30}),t('nav'), clientVersion && h('small',null,'v'+clientVersion)),
         h('div',{className:'dsp-heading-actions'},
           h('button',{type:'button',className:'dsp-check','aria-expanded':!!visible,
             onClick:()=>canCheck ? load('check') : setOpen(!visible),

@@ -4,11 +4,11 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip } from 'node:zlib'
 import { githubFetch } from './transport.js'
-import { normalizeVersion } from './semver.js'
+import { isNewerVersion, normalizeVersion } from './semver.js'
 
 const unpack = promisify(gunzip)
-export const NAME = 'dsh-display'
-const repo = 'MindCastlePlayground/' + NAME
+export const NAME = 'dsh-inkmotion'
+const repo = 'MindCastlePlayground/dsh-ink-motion'
 export const releases = 'https://github.com/' + repo + '/releases'
 const api = 'https://api.github.com/repos/' + repo + '/releases/latest'
 const headers = { 'User-Agent': NAME + '-updater' }
@@ -52,7 +52,7 @@ const downloadUrl = release => releases + '/download/v' + release.version + '/' 
 
 // The public release page remains available when the API quota is exhausted.
 // Bind the checksum to the same asset row, never to another archive in the list.
-async function checkWeb(get, signal, onTrace) {
+async function checkWeb(get, signal, onTrace, current) {
   const init = { headers, signal, onTrace, redirect: 'manual' }
   const latest = await get(releases + '/latest', init)
   const location = latest.headers.get('location')
@@ -61,6 +61,7 @@ async function checkWeb(get, signal, onTrace) {
   const target = new URL(location, releases)
   const release = releaseFor(target.pathname.split('/').at(-1))
   if (target.href !== release.url) throw new UpdateError('invalidRelease')
+  if (current && !isNewerVersion(release.version, current)) return release
   const html = await metadata(await get(releases + '/expanded_assets/v' + release.version, init))
   const path = new URL(downloadUrl(release)).pathname
   const rows = html.split(/<li\b/i).filter(row => row.includes('href="' + path + '"'))
@@ -72,19 +73,20 @@ async function checkWeb(get, signal, onTrace) {
   return asset(release, digest[1], Number(head.headers.get('content-length')))
 }
 
-export async function checkRelease({ signal, onTrace, get = githubFetch }) {
+export async function checkRelease({ signal, onTrace, get = githubFetch, current }) {
   const requestHeaders = { ...headers, Accept: 'application/vnd.github+json' }
   if (process.env.GITHUB_TOKEN) requestHeaders.Authorization = 'Bearer ' + process.env.GITHUB_TOKEN
   const res = await get(api, { headers: requestHeaders, redirect: 'error', signal, onTrace })
   if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) {
     await discard(res)
-    return checkWeb(get, signal, onTrace)
+    return checkWeb(get, signal, onTrace, current)
   }
   const raw = await metadata(res)
   let data
   try { data = JSON.parse(raw) } catch { throw new UpdateError('invalidRelease') }
   if (!data || data.draft || data.prerelease) throw new UpdateError('invalidRelease')
   const release = releaseFor(data.tag_name)
+  if (current && !isNewerVersion(release.version, current)) return release
   const matches = Array.isArray(data.assets) ? data.assets.filter(item => item?.name === release.name) : []
   if (matches.length !== 1) throw new UpdateError('invalidAsset')
   const item = matches[0]

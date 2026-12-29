@@ -1,12 +1,15 @@
-export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeHeading, updates, clientVersion) {
+import { createSessionRail } from './session-rail.js'
+
+export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeHeading, updates, clientVersion, iconUrl) {
   const h = React.createElement
-  const ns = 'dsh-display'
+  const ns = 'dsh-inkmotion'
   const strings = {
     zh: {
       ...updates.zh,
-      nav:'显示与动效', glyph:'字印', gate:'合闸', caret:'落键', replay:'重播开屏', splash:'启动时播放',
+      nav:'InkMotion', glyph:'字印', gate:'合闸', caret:'落键', replay:'重播开屏', splash:'启动时播放',
       matrix:'点阵', ...Object.fromEntries(display.alternates.map(a=>[a.id,a.title])),
       motion:'交互动效', loading:'加载动效', text:'中文优先使用鸿蒙黑体', ink:'代码字体',
+      gpu:'优先使用 GPU 合成动效',
       color:'Inkline Duo · 彩色', plain:'Inkline Duo · 单色', system:'跟随 DSH',
       reset:'恢复默认', error:'无法保存到当前浏览器，请允许本地存储。', reduced:'系统已开启减少动态效果。',
       sample:'中英混排', start:'开屏方案', run:'加载预览', preview:'字体预览', minimum:'代码块最小字号',
@@ -22,9 +25,10 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeH
     },
     en: {
       ...updates.en,
-      nav:'Display and motion', glyph:'Letterforms', gate:'Interlock', caret:'Keystroke', replay:'Replay intro', splash:'Play at startup',
+      nav:'InkMotion', glyph:'Letterforms', gate:'Interlock', caret:'Keystroke', replay:'Replay intro', splash:'Play at startup',
       matrix:'Dot matrix', ...Object.fromEntries(display.alternates.map(a=>[a.id,a.en])),
       motion:'Interaction motion', loading:'Loading animation', text:'Prefer HarmonyOS Sans for Chinese', ink:'Code typeface',
+      gpu:'Prefer GPU compositing for animations',
       color:'Inkline Duo · Color', plain:'Inkline Duo · Plain', system:'Use DSH font',
       reset:'Restore defaults', error:'Enable browser storage to save these settings.', reduced:'Reduced motion is on.',
       sample:'中英混排', start:'Intro', run:'Loading preview', preview:'Font preview', minimum:'Minimum code block size',
@@ -54,16 +58,169 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeH
       }
       const usePreferences = () => React.useSyncExternalStore(subscribe, () => value)
       const t = ctx.locale.bind(ns)
-      const UpdateHeading = makeHeading(React, ctx, t, clientVersion)
+      const UpdateHeading = makeHeading(React, ctx, t, clientVersion, Icon)
       ctx.effect(() => ctx.locale.register(ns,strings))
+      function optimizeFontRules() {
+        // Chromium invalidates both transcript subtrees for unrelated DOM
+        // changes with this positional rule. The element after the first
+        // child is the second child, with identical selector specificity.
+        const sheet = document.querySelector('style[data-plugin="@deepseek-ai/dsh-client-ui-theme"][data-path="src/client/FontSettingsGroup.module.css"]')?.sheet
+        const rule = Array.from(sheet?.cssRules ?? []).find(r =>
+          /^(\.[\w-]+_group) > :only-child, \1 > :nth-child\(2\) > :last-child$/.test(r.selectorText))
+        if (!rule) return
+        const original = rule.selectorText
+        const equivalent = original.replace(':nth-child(2)', ':first-child + *')
+        rule.selectorText = equivalent
+        return () => { if (rule.selectorText === equivalent) rule.selectorText = original }
+      }
+      function optimizeConversationRules() {
+        // Keep :has() on its subject. A non-subject :has() on the scrollport
+        // can invalidate every message when the composer or its selection changes.
+        const sheet = document.querySelector('style[data-plugin="@deepseek-ai/dsh-client-ui-conversation"][data-path="src/client/skeleton/ConversationRoot.module.css"]')?.sheet
+        const own = document.querySelector('style[data-dsp-style]')
+        if (!sheet || !own || getComputedStyle(own).getPropertyValue('--dsp-style-query') !== '1') return
+        const restore = []
+        function insert(text, index = sheet.cssRules.length) {
+          const added = sheet.cssRules[sheet.insertRule(text, index)]
+          restore.push(() => {
+            const at = Array.from(sheet.cssRules).indexOf(added)
+            if (at !== -1) sheet.deleteRule(at)
+          })
+        }
+        const marked = new Set()
+        const overlay = ':has([data-conversation-composer-overlay])'
+        for (const rule of Array.from(sheet.cssRules)) {
+          const selector = rule.selectorText
+          if (!selector?.includes(overlay)) continue
+          const [first, ...other] = selector.split(', ')
+          const [parent, child] = first.split(overlay)
+          const root = /^\.[\w-]+_root$/.test(parent) && /^ \.[\w-]+_widthHandle$/.test(child)
+          const scroll = /^\.[\w-]+_scrollBody$/.test(parent) &&
+            /^ > (?:\.[\w-]+_composerSeat|\[data-slot="conversation\.session"\] > \.[\w-]+_viewArea)$/.test(child)
+          if (!root && !scroll) continue
+          const flag = root ? '--dsp-overlay-root' : '--dsp-overlay-scroll'
+          if (!marked.has(parent)) {
+            marked.add(parent)
+            insert(parent + overlay + '{' + flag + ':1}')
+          }
+          // Repeating the class retains the specificity of the attribute
+          // test. Leave the separate embedded-view selector as supplied.
+          const replacement = '@container style(' + flag + ':1){' + parent + parent + child + '{' + rule.style.cssText + '}}'
+          insert(replacement, Array.from(sheet.cssRules).indexOf(rule))
+          const remaining = other.length ? other.join(', ') : ':not(*)'
+          rule.selectorText = remaining
+          restore.push(() => {
+            if (rule.selectorText === remaining) rule.selectorText = selector
+          })
+        }
+        return () => restore.forEach(fn => fn())
+      }
       ctx.effect(() => {
         const sync = event => { if (event.key === display.key) publish(display.read()) }
         window.addEventListener('storage', sync)
         return () => window.removeEventListener('storage',sync)
       })
 
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+      const rail = createSessionRail()
+      ctx.effect(() => rail.dispose)
+      function SessionRail() {
+        const ref = React.useRef()
+        const {loading, gpu} = usePreferences()
+        React.useLayoutEffect(() => {
+          if (!loading) return
+          let remove
+          function sync() {
+            remove?.()
+            if (reduced.matches) rail.dispose()
+            else remove = rail.mount(ref.current?.closest('[data-conversation-session]'), gpu)
+          }
+          sync()
+          reduced.addEventListener('change', sync)
+          return () => {
+            reduced.removeEventListener('change', sync)
+            remove?.()
+          }
+        }, [loading, gpu])
+        return h('span', {ref, hidden:true, 'aria-hidden':true})
+      }
+      function sessionSweep(loading) {
+        let layers = [], timer, frame, grid, restoreFrame
+        function clear() {
+          clearTimeout(timer)
+          cancelAnimationFrame(frame)
+          for (const layer of layers) layer.remove()
+          layers = []
+        }
+        function opensSession(event) {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false
+          const target = event.target
+          const row = target.closest?.('[role="treeitem"][data-row-key^="session:"]')
+          if (event.type === 'keydown' && row !== target) return false
+          return row?.closest('[data-slot="sidebar"]') && row.getAttribute('aria-selected') !== 'true' &&
+            !target.closest('button,a,input,[role="button"],[contenteditable="true"]')
+        }
+        function restore() {
+          cancelAnimationFrame(restoreFrame)
+          grid?.removeAttribute('data-dsp-opening')
+          grid = null
+        }
+        function opening(event) {
+          if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return
+          if (!opensSession(event)) return
+          restore()
+          if (loading && !reduced.matches) rail.start(value.timings[value.mode].cycle / value.rate)
+          grid = document.querySelector('[data-rightbar-col]')?.parentElement
+          grid?.setAttribute('data-dsp-opening','')
+          restoreFrame = requestAnimationFrame(() => {
+            restoreFrame = requestAnimationFrame(() => {
+              restore()
+              rail.stop()
+            })
+          })
+        }
+        // A synchronous session switch can occupy the first frame after click.
+        // Give the compositor a head start without delaying or replaying input.
+        function press(event) {
+          if (layers.length) clear()
+          if (!loading || reduced.matches || !event.isPrimary || event.button !== 0 || !opensSession(event)) return
+
+          for (const pane of document.querySelectorAll('[data-conversation-session][data-content-phase="active"]')) {
+            if (pane.closest('[inert],[hidden]') || (pane.dataset.conversationVariant !== 'main' && !pane.closest('[data-sidechat]'))) continue
+            const scroll = pane.querySelector('[data-conversation-scroll]')
+            if (!scroll?.querySelector('[data-chat-flow]')) continue
+            const layer = document.createElement('div')
+            layer.className = 'dsp-session-sweep'
+            if (pane.querySelector(':scope > .dsp-session-rail[data-ready]')) layer.dataset.rail = ''
+            layer.setAttribute('aria-hidden', 'true')
+            layer.style.bottom = scroll.style.getPropertyValue('--dsh-composer-height')
+            pane.appendChild(layer)
+            layers.push(layer)
+          }
+          // Don't paint a loading state on a long press or a drag.
+          if (layers.length) timer = setTimeout(clear, 120)
+        }
+        function release() {
+          if (!layers.length) return
+          clearTimeout(timer)
+          frame = requestAnimationFrame(clear)
+        }
+        const events = {pointerdown:press, pointerup:release, pointercancel:clear, dragstart:clear, click:opening, keydown:opening}
+        for (const [name,handle] of Object.entries(events)) window.addEventListener(name,handle,true)
+        return () => {
+          clear()
+          restore()
+          rail.stop()
+          for (const [name,handle] of Object.entries(events)) window.removeEventListener(name,handle,true)
+        }
+      }
+
       function Styles() {
         const s = usePreferences()
+        React.useLayoutEffect(optimizeFontRules, [])
+        React.useLayoutEffect(optimizeConversationRules, [])
+        React.useEffect(() => { if (!s.loading) rail.dispose() }, [s.loading])
+        React.useEffect(() => sessionSweep(s.loading), [s.loading])
         return h('style', { 'data-dsp-style':'' }, css(s,fontUrl,display.alternates)+settingsCSS)
       }
       function Drawing({mode,playing,finish}) {
@@ -194,7 +351,7 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeH
             h('span',{className:'dsp-reduced'},t('reduced')),
             h('button',{type:'button',className:'dsp-replay',onClick:()=>setPlaying(true)},t('replay'))),
           h(SpeedPanel,{s,save}),
-          h('div',{className:'dsp-group'},toggle('splash'),toggle('motion'),toggle('loading')),
+          h('div',{className:'dsp-group'},toggle('splash'),toggle('motion'),toggle('loading'),toggle('gpu')),
           h('div',{className:'dsp-group'},toggle('text'),
             h('label',{className:'dsp-row'},t('ink'),h('select',{value:s.ink,onChange:e=>save({ink:e.target.value})},
               ['color','plain','system'].map(id=>h('option',{key:id,value:id},t(id))))),
@@ -204,11 +361,11 @@ export function registerDisplay(React, display, css, settingsCSS, fontUrl, makeH
           h('pre',{'aria-label':t('preview')},h('code',null,'const scale = 2;\nreturn "return";\n'+t('sample')+' | 中文\nABCDEFGH | Latin')),
           playing && h(Drawing,{mode:s.mode,playing,finish}))
       }
-      function Icon({size}) {
-        return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,'aria-hidden':true},
-          h('path',{d:'M2.5 8 12 3l9.5 5L12 13zM2.5 12 12 17l9.5-5M2.5 16 12 21l9.5-5'}))
+      function Icon({size = 20}) {
+        return h('img',{src:iconUrl,width:size,height:size,alt:'',draggable:false,'aria-hidden':true})
       }
       for (const [name,component,extra] of [
+        ['conversation.input.overlay',SessionRail,{}],
         ['shell.overlay',Styles,{}], ['settings.section',Settings,{label:()=>t('nav'),order:85}], ['settings.section.icon',Icon,{}],
       ]) {
         ctx.slots.inject(name,()=>ctx.slots.register({name,id:ns,...extra},component))

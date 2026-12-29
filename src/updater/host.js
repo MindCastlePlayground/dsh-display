@@ -8,7 +8,7 @@ import {
   NAME, releases, checkRelease, download, cachedDownload, diagnose, verifyFile, networkCode, UpdateError,
 } from './release.js'
 
-const pending = Symbol.for('dsh-display.installing')
+const pending = Symbol.for('dsh-inkmotion.installing')
 const busy = ['checking', 'downloading', 'installing', 'diagnosing', 'analyzing']
 const readManifest = dir => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
 
@@ -105,7 +105,7 @@ export function createUpdater(ctx, { version = manifest.version, get } = {}) {
       delete status.failedAt
       Object.assign(status, { state: 'checking', latest: null, diagnostic: null, file: null, received: 0, log: '' })
       trace(NAME + ' v' + version + ' · ' + process.platform + ' · Node ' + process.version)
-      const latest = await checkRelease(options)
+      const latest = await checkRelease({ ...options, current: version })
       signal.throwIfAborted()
       status.latest = latest
       if (!isNewerVersion(latest.version, version)) {
@@ -172,7 +172,7 @@ export function createUpdater(ctx, { version = manifest.version, get } = {}) {
     try {
       const sessions = ctx.get('sessionController')
       const workspace = ctx.get('workspaceRegistry')?.list()?.[0]
-      const prompt = '请分析「显示与动效」的更新日志，解释失败原因并给出修复建议。\n' + status.log
+      const prompt = '请分析「InkMotion」的更新日志，解释失败原因并给出修复建议。\n' + status.log
       if (!sessions?.create || !sessions.resolveAgent || !workspace) return { prompt }
       const created = await sessions.create({ workspaceId: workspace.id, sessionId: 'session-' + randomUUID() })
       const { agent } = await sessions.resolveAgent(created.sessionId)

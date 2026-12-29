@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#202226"/>
-  <path fill="#f6f7fa" d="m8 38 24-14 24 14-24 14zm0-11 24-14 24 14-5.5 3.2L32 19.5 13.5 30.2z" fill-rule="evenodd"/>
-  <path fill="#526076" d="m21 38 11-6.4L43 38l-11 6.4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="#101012" style="color-scheme:light dark;fill:light-dark(#101012,#f6f6f6)">
+  <title>InkMotion</title>
+  <path d="M4 5H10V17H4ZM12 5H19L23 15L27 5H34V17H12Z"/>
+  <path d="M2 19H8V31H2ZM10 19H16V31H10ZM17.8 19H24.2L22.2 25H19.8ZM26 19H32V31H26Z"/>
 </svg>
