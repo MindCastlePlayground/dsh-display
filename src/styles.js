@@ -1,7 +1,8 @@
 export function displayCSS(s, fontUrl, alternates) {
   const extra = alternates.find(a=>a.id===s.mode)
-  const mono = '"DSH Inkline", "HarmonyOS Sans SC Medium", "HarmonyOS Sans SC", "Microsoft YaHei", monospace'
+  const mono = '"DSH Inkline Text", "HarmonyOS Sans SC Medium", "HarmonyOS Sans SC", "Microsoft YaHei", monospace'
   const text = '"Segoe UI Variable Text", "Segoe UI", "HarmonyOS Sans SC Medium", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif'
+  const textUrl = fontUrl.replace(/[^/]*$/, 'InklineDuoText.woff2')
   const ink = s.ink !== 'system'
   const loader = '[data-chat-running]:not([data-holding]) > span:last-child > span[aria-hidden="true"]:first-child'
   const effects = {
@@ -16,8 +17,12 @@ export function displayCSS(s, fontUrl, alternates) {
   const ms = id => (s.timings[s.mode][id]/s.rate)+'ms'
   return `
 @font-face {
-  font-family: "DSH Inkline"; src: url("${fontUrl}") format("woff2"); font-display: swap;
-  font-variation-settings: "THME" ${s.ink === 'color' ? 1 : 0}, "DPTH" 75;
+  font-family:"DSH Inkline Text"; src:url("${textUrl}") format("woff2"); font-display:swap;
+}
+@font-face {
+  font-family:"DSH Inkline"; src:url("${fontUrl}") format("woff2"); font-display:swap;
+  font-feature-settings:"rlig" 1;
+  font-variation-settings:"THME" 1, "DPTH" 75;
 }
 body {
   ${s.text ? '--dsh-font-family-text:'+text+' !important; --dsw-font-family:'+text+' !important; font-family:var(--dsw-font-family);' : ''}
@@ -28,10 +33,6 @@ body {
   --dsp-size:max(var(--dsh-code-font-size,11px),${ink ? s.minimum : 0}px);
 }
 body[data-ds-dark-theme] { --dsp-palette:dark }
-@container style(--dsp-palette: light) or style(--dsp-palette: dark) {
-  style[data-dsp-style] { --dsp-style-query:1 }
-}
-[data-conversation-scroll] { --dsp-overlay-scroll:0 }
 ${s.text ? `
 /* Medium CJK stems merge in the small text presets. Use the regular face
    at that size without changing the user's text scale or heading weight. */
@@ -45,11 +46,6 @@ ${s.text ? `
     font-family:"Segoe UI", "DSH Harmony Regular", "Microsoft YaHei UI", sans-serif;
   }
 }` : ''}
-/* Resolve a restored split in one layout pass. User-initiated sidebar
-   toggles and resizes keep the host's own motion. */
-[data-dsp-opening][data-animating]:has(> [data-rightbar-col] [data-sidechat]) {
-  transition-property:none !important;
-}
 ${ink ? `
 ${s.minimum ? `
 body [data-code-block-content] pre {
@@ -65,8 +61,8 @@ body [data-chat-flow] :is([data-diff],[data-read]) > :last-child {
 }` : ''}
 body :is(pre,code,kbd,samp,[data-code-block-content]) {
   font-family:var(--ds-font-family-code) !important;
-  font-kerning:none; font-feature-settings:"rlig" ${s.ink === 'color' ? 1 : 0}; text-autospace:no-autospace;
-  font-variation-settings:"THME" ${s.ink === 'color' ? 1 : 0},"DPTH" 75;
+  font-kerning:none; font-feature-settings:"rlig" 0; text-autospace:no-autospace;
+  font-variation-settings:"THME" 0,"DPTH" 75;
   font-palette:var(--dsp-palette);
 }
 /* Override Markdown's 0.875em even in nested list items. Keep the inline
@@ -78,11 +74,23 @@ body [data-conversation-session] [class*="_markdown"] :not(pre) > code {
   overflow-wrap:anywhere;
   box-decoration-break:clone;
 }
-body :is(pre.shiki, [data-code-block-banner] code) :is(code,span),
-body [data-code-block-content] code > .line > span[style*="--shiki-"] {
-  font-variation-settings:"THME" 0;
-  font-feature-settings:"rlig" 0;
+${s.ink === 'color' ? `
+body code[data-dsp-ink], .dsp-settings pre code {
+  font-family:"DSH Inkline",var(--ds-font-family-code) !important;
+  font-feature-settings:"rlig" 1 !important;
+  font-variation-settings:"THME" 1,"DPTH" 75 !important;
 }
+code::highlight(dsp-comment) { color:#747474 }
+code::highlight(dsp-string) { color:#297a3a }
+code::highlight(dsp-number), code::highlight(dsp-type) { color:#0068d6 }
+code::highlight(dsp-keyword) { color:#bd2864 }
+code::highlight(dsp-call) { color:#7820bc }
+body[data-ds-dark-theme] code::highlight(dsp-comment) { color:#b5b5b5 }
+body[data-ds-dark-theme] code::highlight(dsp-string) { color:#62c073 }
+body[data-ds-dark-theme] code::highlight(dsp-number), body[data-ds-dark-theme] code::highlight(dsp-type) { color:#52a8ff }
+body[data-ds-dark-theme] code::highlight(dsp-keyword) { color:#f75f8f }
+body[data-ds-dark-theme] code::highlight(dsp-call) { color:#bf7af0 }
+` : ''}
 ` : ''}
 @media(prefers-reduced-motion:no-preference) {
 ${s.motion ? `
@@ -124,7 +132,7 @@ ${s.gpu ? `
 }` : ''}
 .dsp-session-rail {
   position:absolute;inset:0 auto auto 0;width:calc(100% - var(--dsh-chat-end-inset,0px));
-  height:48px;z-index:8;pointer-events:none;contain:strict;
+  height:68px;z-index:8;pointer-events:none;contain:strict;
 }
 .dsp-session-sweep[data-rail]::after {display:none}
 /* The sweep lives inside each pane, above the old transcript and below
@@ -149,11 +157,12 @@ ${s.gpu ? `
    animation, independently in main, embedded and right-hand conversations. */
 [data-chat-flow] > [class$="_hint"]:first-child {
   position:relative;overflow:hidden;isolation:isolate;
-  padding-bottom:clamp(0px,calc(var(--dsh-conversation-viewport-height,100vh) - var(--dsh-composer-height,0px) - 80px),144px);
+  padding-bottom:clamp(0px,calc(var(--dsh-conversation-viewport-height,100vh) - var(--dsh-composer-height,0px) - 80px),166px);
 }
+[data-chat-flow] > [data-dsp-progress]:first-child { color:transparent }
 [data-chat-flow] > [class$="_hint"]:first-child::before,
 [data-chat-flow] > [class$="_hint"]:first-child::after {
-  content:"";position:absolute;inset:30px 0 0;pointer-events:none;
+  content:"";position:absolute;inset:46px 0 0;pointer-events:none;
   mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 120' preserveAspectRatio='none'><path d='M4 4H355 M4 26H432 M4 48H274 M4 88H394 M4 110H206' stroke='white' stroke-width='8' stroke-linecap='round'/></svg>") left top / 100% 120px no-repeat;
 }
 [data-chat-flow] > [class$="_hint"]:first-child::before {

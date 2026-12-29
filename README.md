@@ -2,18 +2,18 @@
 
 为 DeepSeek Harness 添加六套开屏与加载动效，并提供 Inkline Duo 彩色等宽字体。默认的「落键」从两行字标开始，末尾的下划线展开成输入框。
 
-[下载 InkMotion 0.5.0](https://github.com/MindCastlePlayground/dsh-ink-motion/releases/download/v0.5.0/dsh-inkmotion-0.5.0.tgz) · [版本记录](https://github.com/MindCastlePlayground/dsh-ink-motion/releases)
+[下载 InkMotion 0.6.0](https://github.com/MindCastlePlayground/dsh-ink-motion/releases/download/v0.6.0/dsh-inkmotion-0.6.0.tgz) · [版本记录](https://github.com/MindCastlePlayground/dsh-ink-motion/releases)
 
 ## 安装
 
-**从「显示与动效」升级**　旧版更新器只识别 `dsh-display`。首次切换时，请先在插件管理器中停用旧包，再通过「插件 → 添加插件」选择 `dsh-inkmotion-0.5.0.tgz`。原有字体与动效设置会保留。Web 和 Desktop 需要分别操作。
+**从「显示与动效」升级**　旧版更新器只识别 `dsh-display`。首次切换时，请先在插件管理器中停用旧包，再通过「插件 → 添加插件」选择 `dsh-inkmotion-0.6.0.tgz`。原有字体与动效设置会保留。Web 和 Desktop 需要分别操作。
 
 也可以使用命令行安装。请将安装包保存在长期使用的目录中，完全退出目标客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
 
 | 客户端 | 安装命令 |
 | --- | --- |
-| Web | `dsh plugin --profile web add ./dsh-inkmotion-0.5.0.tgz` |
-| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-inkmotion-0.5.0.tgz` |
+| Web | `dsh plugin --profile web add ./dsh-inkmotion-0.6.0.tgz` |
+| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-inkmotion-0.6.0.tgz` |
 
 重新打开客户端，在「设置 → InkMotion」选择开屏、加载动画和字体。Web 和桌面客户端分别保存选择。若要从本地源码安装，也可在「插件 → 添加插件」选择插件目录。
 
@@ -55,7 +55,7 @@
 
 启动、交互和加载动效可独立关闭。启动画面在已认证的工作区载入时播放，可在设置里点「重播开屏」全窗口预览。点击或按键时，开屏默认在 140 毫秒内淡出，工作区可直接接收操作。系统开启「减少动态效果」时自动略过额外动效。原生登录窗口和身份验证由 DSH 负责。
 
-开启「加载动效」后，从会话列表点选会话或按 Enter、空格切换，主栏和侧聊会各自显示一道高光。支持 OffscreenCanvas 的客户端在独立线程绘制，主线程忙于排版时仍能移动。每栏在自己的历史就绪后收起提示。普通工具侧栏不显示高光。
+开启「加载动效」后，切换会话时各栏顶部会出现流动高光。加载超过约 100 毫秒，会显示「载入会话」或「载入侧聊」和起伏的三道短线。每栏在自己的历史就绪后收起提示，输入框和会话列表可以照常使用。普通工具侧栏不显示提示。支持 OffscreenCanvas 的客户端用独立线程绘制高光和提示，主线程忙于排版时仍能移动。
 
 「优先使用 GPU 合成动效」默认关闭，沿用浏览器的合成策略。开启后，开屏、重播和会话高光申请低延迟画布，加载高光、占位线和加载图标单独申请合成层。此设置不改变会话文字的绘制方式。硬件加速由浏览器、显卡驱动和系统配置共同决定，关闭此项仍允许浏览器自动使用 GPU。
 
@@ -65,7 +65,7 @@
 - Inkline Duo 行内代码跟随所在段落的字号。小字号下默认最多增加 2 px，到 14 px 为止，长路径在侧聊中可以折行。选择「跟随 DSH」代码字体时恢复宿主的行内代码排版。
 - Inkline Duo 的代码块、文件读取和修改差异默认至少 14 px，原有设置更大时沿用原值。最小字号可设为 12–16 px 或「跟随 DSH」。
 - 随包附带 Inkline Duo。其西文字形来自 JetBrains Mono，着色规则来自 Geist Mono Highlight。15 px 下两个半角字符占 15 px，适合与全宽汉字对齐。
-- 「彩色」在普通代码中按上下文着色。DSH 已用 Shiki 分词的代码块保留原生配色。短片段、分段渲染和跨行字符串可能影响识别。中文由本机字体绘制。
+- 「彩色」先用 Inkline Duo 的轻量字形排版，接近可见区域时再上色。短片段沿用原字体的上下文着色。支持 CSS 自定义高亮的客户端会对较长的纯文本代码分批标记关键字、字符串、数字、注释、类型和调用，个别分词和颜色可能与原字体不同。DSH 已用 Shiki 着色的代码、文件读取和修改差异保留原生配色。
 - 「单色」关闭字体内部的语法着色。「跟随 DSH」交回代码字体选择。终端仍使用 DSH 自己的终端设置。
 
 「恢复默认」会恢复「落键」和彩色代码字体。停用插件后重新加载，恢复 DSH 原有显示。
@@ -73,6 +73,8 @@
 ## 从源码构建
 
 使用 Node.js 22 或更新版本。运行 `npm test` 生成客户端、检查入口并测试计时、网络和更新流程，运行 `npm pack` 在当前目录生成安装包。
+
+仓库已附带轻量字体 `InklineDuoText.woff2`。仅在更新原始字体时需要安装 Python 的 `fonttools[woff]`，运行 `python scripts/build-text-font.py` 重建并校验字符宽度。
 
 ## 许可
 
