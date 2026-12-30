@@ -1,6 +1,6 @@
 {
   "name": "dsh-inkmotion",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "type": "module",
   "description": "InkMotion 为 DeepSeek Harness 提供六套启动画面、会话动效和 Inkline Duo 彩色等宽字体。",

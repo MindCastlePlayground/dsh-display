@@ -2,18 +2,18 @@
 
 为 DeepSeek Harness 添加六套开屏与加载动效，并提供 Inkline Duo 彩色等宽字体。默认的「落键」从两行字标开始，末尾的下划线展开成输入框。
 
-[下载 InkMotion 0.6.0](https://github.com/MindCastlePlayground/dsh-ink-motion/releases/download/v0.6.0/dsh-inkmotion-0.6.0.tgz) · [版本记录](https://github.com/MindCastlePlayground/dsh-ink-motion/releases)
+[下载 InkMotion 0.6.1](https://github.com/MindCastlePlayground/dsh-ink-motion/releases/download/v0.6.1/dsh-inkmotion-0.6.1.tgz) · [版本记录](https://github.com/MindCastlePlayground/dsh-ink-motion/releases)
 
 ## 安装
 
-**从「显示与动效」升级**　旧版更新器只识别 `dsh-display`。首次切换时，请先在插件管理器中停用旧包，再通过「插件 → 添加插件」选择 `dsh-inkmotion-0.6.0.tgz`。原有字体与动效设置会保留。Web 和 Desktop 需要分别操作。
+**从「显示与动效」升级**　旧版更新器只识别 `dsh-display`。首次切换时，请先在插件管理器中停用旧包，再通过「插件 → 添加插件」选择 `dsh-inkmotion-0.6.1.tgz`。原有字体与动效设置会保留。Web 和 Desktop 需要分别操作。
 
 也可以使用命令行安装。请将安装包保存在长期使用的目录中，完全退出目标客户端，再从该目录运行对应的命令。Windows 桌面版请使用应用随附的 `dsh.cmd`。
 
 | 客户端 | 安装命令 |
 | --- | --- |
-| Web | `dsh plugin --profile web add ./dsh-inkmotion-0.6.0.tgz` |
-| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-inkmotion-0.6.0.tgz` |
+| Web | `dsh plugin --profile web add ./dsh-inkmotion-0.6.1.tgz` |
+| Windows Desktop | `dsh.cmd plugin --profile desktop add ./dsh-inkmotion-0.6.1.tgz` |
 
 重新打开客户端，在「设置 → InkMotion」选择开屏、加载动画和字体。Web 和桌面客户端分别保存选择。若要从本地源码安装，也可在「插件 → 添加插件」选择插件目录。
 
@@ -65,8 +65,8 @@
 - Inkline Duo 行内代码跟随所在段落的字号。小字号下默认最多增加 2 px，到 14 px 为止，长路径在侧聊中可以折行。选择「跟随 DSH」代码字体时恢复宿主的行内代码排版。
 - Inkline Duo 的代码块、文件读取和修改差异默认至少 14 px，原有设置更大时沿用原值。最小字号可设为 12–16 px 或「跟随 DSH」。
 - 随包附带 Inkline Duo。其西文字形来自 JetBrains Mono，着色规则来自 Geist Mono Highlight。15 px 下两个半角字符占 15 px，适合与全宽汉字对齐。
-- 「彩色」先用 Inkline Duo 的轻量字形排版，接近可见区域时再上色。短片段沿用原字体的上下文着色。支持 CSS 自定义高亮的客户端会对较长的纯文本代码分批标记关键字、字符串、数字、注释、类型和调用，个别分词和颜色可能与原字体不同。DSH 已用 Shiki 着色的代码、文件读取和修改差异保留原生配色。
-- 「单色」关闭字体内部的语法着色。「跟随 DSH」交回代码字体选择。终端仍使用 DSH 自己的终端设置。
+- 「彩色」在支持 CSS 自定义高亮的客户端中始终使用 Inkline Duo 轻量字形。行内代码和纯文本代码块按关键字、字符串、数字、注释、类型和调用上色，个别词的颜色与旧版彩色字体略有不同。超长代码块只为可见区域和相邻行保留高亮，复制时仍可取得完整代码。其他客户端沿用原字体着色。DSH 已用 Shiki 着色的代码、文件读取和修改差异保留原生配色。
+- 「单色」保留相同的轻量字形并关闭 InkMotion 着色。「跟随 DSH」交回代码字体选择。终端仍使用 DSH 自己的终端设置。
 
 「恢复默认」会恢复「落键」和彩色代码字体。停用插件后重新加载，恢复 DSH 原有显示。
 

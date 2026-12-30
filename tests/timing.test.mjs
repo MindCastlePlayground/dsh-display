@@ -38,10 +38,15 @@ test('legacy settings retain defaults', () => {
   assert.deepEqual(prefs.timings, display.defaults.timings)
 })
 
-test('GPU preference only promotes transient animation surfaces', () => {
+test('animation GPU preference is independent of color scroll caching', () => {
   const css = options => displayCSS(display.normalize(options), '', display.alternates)
   assert.equal(display.normalize({ gpu:'false' }).gpu, false)
-  assert.doesNotMatch(css({ gpu:false }), /will-change:/)
+  assert.doesNotMatch(css({ gpu:false, ink:'plain' }), /will-change:/)
+  assert.doesNotMatch(css({ gpu:false, ink:'system' }), /will-change:/)
+  assert.deepEqual(css({ gpu:false, ink:'color' }).match(/will-change:[\w,-]+/g), ['will-change:scroll-position'])
+  for (const gpu of [true, false]) {
+    assert.match(css({ gpu, ink:'color' }), /\[data-conversation-scroll\][^{]*\{\s*will-change:scroll-position/)
+  }
   assert.match(css({ gpu:true }), /\.dsp-session-sweep::after,[^{]+\{\s*will-change:transform,opacity/)
   assert.doesNotMatch(css({ gpu:true, loading:false }), /will-change:transform/)
   assert.doesNotMatch(css({ gpu:true }), /\[data-conversation-session\][^{]*\{[^}]*will-change:/)

@@ -75,6 +75,9 @@ body [data-conversation-session] [class*="_markdown"] :not(pre) > code {
   box-decoration-break:clone;
 }
 ${s.ink === 'color' ? `
+/* Reuse the scrollport's tiles when painted code moves. A transform on
+   the text itself can soften small glyphs and change positioned children. */
+[data-conversation-scroll] { will-change:scroll-position }
 body code[data-dsp-ink], .dsp-settings pre code {
   font-family:"DSH Inkline",var(--ds-font-family-code) !important;
   font-feature-settings:"rlig" 1 !important;
